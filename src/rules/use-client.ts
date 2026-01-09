@@ -1,19 +1,15 @@
-import type { Rule } from "eslint";
+import type { AST, JSSyntaxElement, Rule } from "eslint";
+import type { RuleDefinition, RuleVisitor } from "@eslint/core";
 import type {
   Expression,
-  ExpressionStatement,
   Identifier,
   ImportSpecifier,
-  Node,
-  Program,
   SpreadElement,
 } from "estree";
 import globals from "globals";
 import { reactEvents } from "./react-events";
 import { JSXOpeningElement } from "estree-jsx";
-// @ts-expect-error
 import Components from "eslint-plugin-react/lib/util/Components";
-// @ts-expect-error
 import componentUtil from "eslint-plugin-react/lib/util/componentUtil";
 
 const useClientRegex = /^('|")use client('|")/;
@@ -76,7 +72,7 @@ const create = Components.detect(
     const sourceCode = context.getSourceCode();
     const options = (context.options?.[0] || {}) as Options[0];
 
-    let parentNode: Program;
+    let parentNode: AST.Program;
 
     function isClientOnlyHook(name: string) {
       return (
@@ -89,7 +85,7 @@ const create = Components.detect(
 
     function reportMissingDirective(
       messageId: string,
-      expression: Node,
+      expression: JSSyntaxElement,
       data?: Record<string, any>
     ) {
       if (isClientComponent || hasReported) {
@@ -132,7 +128,7 @@ const create = Components.detect(
         }
 
         parentNode = node;
-        const scope = context.getScope();
+        const scope = sourceCode.getScope(node);
         // Collect undeclared variables (ie, used global variables)
         scope.through.forEach((reference) => {
           undeclaredReferences.add(reference.identifier.name);
@@ -142,10 +138,15 @@ const create = Components.detect(
       ImportDeclaration(node) {
         if (node.source.value === "react") {
           node.specifiers
-            .filter((spec) => spec.type === "ImportSpecifier")
+            .filter((spec: any) => spec.type === "ImportSpecifier")
+            .filter((spac: any) => {
+              const spec = spac as ImportSpecifier;
+              return spec.imported.type === "Identifier";
+            })
             .forEach((spac: any) => {
               const spec = spac as ImportSpecifier;
-              reactImports[spec.local.name] = spec.imported.name;
+              const imported = spec.imported as Identifier;
+              reactImports[spec.local.name] = imported.name;
             });
           const namespace = node.specifiers.find(
             (spec) =>
@@ -185,7 +186,7 @@ const create = Components.detect(
         if (
           isClientOnlyHook(name) &&
           // Is in a function...
-          context.getScope().type === "function" &&
+          sourceCode.getScope(expression).type === "function" &&
           // But only if that function is a component
           Boolean(util.getParentComponent(expression))
         ) {
@@ -207,7 +208,7 @@ const create = Components.detect(
         // }
         // @ts-expect-error
         const name = node.object.name;
-        const scopeType = context.getScope().type;
+        const scopeType = sourceCode.getScope(node).type;
         if (
           undeclaredReferences.has(name) &&
           browserOnlyGlobals.has(name) &&
@@ -237,9 +238,8 @@ const create = Components.detect(
           });
         }
       },
-      // @ts-expect-error
       JSXOpeningElement(node: JSXOpeningElement) {
-        const scope = context.getScope();
+        const scope = sourceCode.getScope(node);
         const fnsInScope: string[] = [];
         scope.variables.forEach((variable) => {
           variable.defs.forEach((def) => {
@@ -285,9 +285,7 @@ const create = Components.detect(
         }
       },
 
-      "ExpressionStatement:exit"(
-        node: ExpressionStatement & Rule.NodeParentExtension
-      ) {
+      "ExpressionStatement:exit"(node) {
         const value = "value" in node.expression ? node.expression.value : "";
         if (typeof value !== "string" || !useClientRegex.test(value)) {
           return;

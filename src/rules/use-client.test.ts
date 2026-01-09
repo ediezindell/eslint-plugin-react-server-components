@@ -20,6 +20,7 @@ const ruleTester = new RuleTester({
 
 describe("use client", () => {
   describe("browser globals", () => {
+    // @ts-expect-error
     ruleTester.run("BROWSER GLOBALS", rule, {
       valid: [
         {
@@ -137,6 +138,7 @@ const foo = window.foo;`,
   });
 
   describe("hooks", () => {
+    // @ts-expect-error
     ruleTester.run("HOOKS", rule, {
       valid: [
         {
@@ -246,6 +248,7 @@ const Button = () => {
   });
 
   describe("event callbacks", () => {
+    // @ts-expect-error
     ruleTester.run("EVENT CALLBACKS", rule, {
       valid: [{ code: 'const foo = "bar";' }],
       invalid: [
@@ -272,6 +275,7 @@ function App() {
   });
 
   describe("CLASS COMPONENTS", () => {
+    // @ts-expect-error
     ruleTester.run("class components", rule, {
       valid: [
         {
@@ -312,6 +316,7 @@ class Foo extends Component {
 
   describe("behaviors", () => {
     describe("comments at the top of the file", () => {
+      // @ts-expect-error
       ruleTester.run("comments", rule, {
         valid: [
           {
